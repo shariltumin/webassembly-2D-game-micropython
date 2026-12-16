@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MP-WASM 2D Game Engine</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #facc15;
+      --danger: #f43f5e;
+      --ok: #22c55e;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #111c33 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 824px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+    }
+    .stat-item span.label {
+      color: var(--muted);
+      margin-right: 4px;
+    }
+    .stat-item span.val {
+      color: var(--text);
+      font-weight: 700;
+    }
+    .stat-item.score span.val { color: var(--gold); }
+    .stat-item.lives span.val { color: var(--danger); }
+    .stat-item.fps span.val { color: var(--ok); }
+
+    .stage-wrap {
+      position: relative;
+      background: #050811;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      border-radius: 6px;
+      background: #0b1020;
+      cursor: crosshair;
+    }
+    .debug-overlay {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text);
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+    .debug-overlay .muted {
+      color: var(--muted);
+    }
+    .status-banner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(7, 11, 20, 0.78);
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .status-banner.hidden {
+      display: none;
+    }
+    .status-banner.error {
+      color: var(--danger);
+      padding: 20px;
+      text-align: center;
+      white-space: pre-wrap;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    kbd {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">
+        <span>MP-WASM 2D Engine</span>
+        <span class="badge">MicroPython + C + Canvas</span>
+      </div>
+      <div class="stats">
+        <div class="stat-item score"><span class="label">SCORE</span><span class="val" id="hud-score">0</span></div>
+        <div class="stat-item"><span class="label">WAVE</span><span class="val" id="hud-wave">1</span></div>
+        <div class="stat-item lives"><span class="label">LIVES</span><span class="val" id="hud-lives">3</span></div>
+        <div class="stat-item fps"><span class="label">FPS</span><span class="val" id="hud-fps">0</span></div>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <canvas id="game-canvas" width="800" height="600"></canvas>
+      <div class="debug-overlay" id="debug-overlay">
+        <div><span class="muted">FPS:</span> <span id="dbg-fps">0</span> (<span id="dbg-ms">0.0</span> ms)</div>
+        <div><span class="muted">Entities:</span> <span id="dbg-entities">0</span></div>
+        <div><span class="muted">Cmd Words:</span> <span id="dbg-cmds">0</span></div>
+      </div>
+      <div class="status-banner" id="status-banner">Loading MicroPython WASM runtime...</div>
+    </div>
+
+    <div class="controls">
+      <div><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move &nbsp; <kbd>Space</kbd> Dash &nbsp; <kbd>Click</kbd> Pulse</div>
+      <div><kbd>P</kbd> Pause &nbsp; <kbd>R</kbd> Reset</div>
+    </div>
+  </div>
+
+  <script type="module" src="./runner.js"></script>
+</body>
+</html>
